@@ -47,15 +47,67 @@ class _WallpaperDetailScreenState extends ConsumerState<WallpaperDetailScreen> {
     }
   }
 
+  Future<WallpaperTarget?> _showTargetPicker() {
+    return showModalBottomSheet<WallpaperTarget>(
+      context: context,
+      backgroundColor: const Color(0xFF1C1C1E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text('Set wallpaper on',
+                style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+            ...WallpaperTarget.values.map((t) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(_targetIcon(t), color: const Color(0xFF6C63FF)),
+              title: Text(t.label, style: const TextStyle(color: Colors.white)),
+              onTap: () => Navigator.pop(context, t),
+            )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  IconData _targetIcon(WallpaperTarget t) => switch (t) {
+    WallpaperTarget.home => Icons.home_outlined,
+    WallpaperTarget.lock => Icons.lock_outline,
+    WallpaperTarget.both => Icons.layers_outlined,
+  };
+
   Future<void> _setWallpaper() async {
     if (_settingWallpaper) return;
+
+    WallpaperTarget target = WallpaperTarget.home;
+    if (Platform.isAndroid) {
+      final picked = await _showTargetPicker();
+      if (picked == null) return;
+      target = picked;
+    }
+
     setState(() {
       _settingWallpaper = true;
       _statusMessage = 'Downloading full-res image...';
     });
 
     final (result, message) =
-        await WallpaperSetter.setFromCacheUrl(widget.url);
+        await WallpaperSetter.setFromCacheUrl(widget.url, target: target);
 
     setState(() {
       _settingWallpaper = false;

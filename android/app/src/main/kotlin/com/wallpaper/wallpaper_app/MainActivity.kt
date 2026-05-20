@@ -25,6 +25,8 @@ class MainActivity : FlutterActivity() {
                             result.error("INVALID_ARG", "path is required", null)
                             return@setMethodCallHandler
                         }
+                        // flag: 1=home, 2=lock, 3=both
+                        val flag = call.argument<Int>("flag") ?: WallpaperManager.FLAG_SYSTEM
                         Thread {
                             try {
                                 val file = File(path)
@@ -34,9 +36,9 @@ class MainActivity : FlutterActivity() {
                                 val bitmap = BitmapFactory.decodeFile(path, opts)
                                     ?: throw Exception("Cannot decode image at $path")
 
-                                Log.d(TAG, "setBitmap: ${bitmap.width}x${bitmap.height}")
+                                Log.d(TAG, "setBitmap: ${bitmap.width}x${bitmap.height}, flag=$flag")
                                 val wm = WallpaperManager.getInstance(applicationContext)
-                                wm.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM)
+                                wm.setBitmap(bitmap, null, true, flag)
                                 bitmap.recycle()
 
                                 runOnUiThread { result.success("Wallpaper set!") }

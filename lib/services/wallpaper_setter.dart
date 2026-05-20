@@ -7,9 +7,19 @@ import 'wallpaper_service.dart';
 
 enum SetWallpaperResult { success, failed, unsupported }
 
+enum WallpaperTarget {
+  home(1, 'Home Screen'),
+  lock(2, 'Lock Screen'),
+  both(3, 'Home + Lock Screen');
+
+  final int flag;
+  final String label;
+  const WallpaperTarget(this.flag, this.label);
+}
+
 class WallpaperSetter {
   static Future<(SetWallpaperResult, String)> setFromCacheUrl(
-      String cacheUrl) async {
+      String cacheUrl, {WallpaperTarget target = WallpaperTarget.home}) async {
     final fullUrl = WallpaperService.fullResUrl(cacheUrl);
     final imagePath = await _downloadToStable(fullUrl);
     if (imagePath == null) {
@@ -17,7 +27,7 @@ class WallpaperSetter {
     }
 
     if (Platform.isLinux) return _setLinux(imagePath);
-    if (Platform.isAndroid) return _setAndroid(imagePath);
+    if (Platform.isAndroid) return _setAndroid(imagePath, target.flag);
     return (SetWallpaperResult.unsupported,
         'Unsupported: ${Platform.operatingSystem}');
   }
@@ -78,11 +88,11 @@ class WallpaperSetter {
   static const _channel = MethodChannel('wallpaper/set');
 
   static Future<(SetWallpaperResult, String)> _setAndroid(
-      String imagePath) async {
+      String imagePath, int flag) async {
     try {
       final msg = await _channel.invokeMethod<String>(
         'setWallpaper',
-        {'path': imagePath},
+        {'path': imagePath, 'flag': flag},
       );
       return (SetWallpaperResult.success, msg ?? 'Wallpaper set!');
     } on PlatformException catch (e) {
