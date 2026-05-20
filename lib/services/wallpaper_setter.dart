@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'wallpaper_service.dart';
@@ -37,6 +38,12 @@ class WallpaperSetter {
   }
 
   static Future<Directory> _wallpaperDir() async {
+    if (Platform.isAndroid) {
+      // On Android use app's files directory (no external storage permission needed)
+      final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/wallpapers');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      return dir;
+    }
     final home = Platform.environment['HOME'] ??
         (await getApplicationDocumentsDirectory()).path;
     final dir = Directory('$home/Pictures/wallpapers/app');
@@ -68,19 +75,18 @@ class WallpaperSetter {
     }
   }
 
+  static const _channel = MethodChannel('wallpaper/set');
+
   static Future<(SetWallpaperResult, String)> _setAndroid(
       String imagePath) async {
     try {
-      final result = await Process.run('am', [
-        'start',
-        '-a', 'android.intent.action.ATTACH_DATA',
-        '-d', 'file://$imagePath',
-        '-t', 'image/png',
-      ]);
-      if (result.exitCode == 0) {
-        return (SetWallpaperResult.success, 'Set wallpaper dialog opened');
-      }
-      return (SetWallpaperResult.failed, 'Error: ${result.stderr}');
+      final msg = await _channel.invokeMethod<String>(
+        'setWallpaper',
+        {'path': imagePath},
+      );
+      return (SetWallpaperResult.success, msg ?? 'Wallpaper set!');
+    } on PlatformException catch (e) {
+      return (SetWallpaperResult.failed, 'Failed: ${e.message}');
     } catch (e) {
       return (SetWallpaperResult.failed, 'Failed: $e');
     }
